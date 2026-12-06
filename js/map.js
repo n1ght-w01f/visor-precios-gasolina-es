@@ -13,6 +13,12 @@ class MitecoMap {
     this.userCircle = null;
     this.currentMarkers = new Map(); // id -> L.Marker
     this.isInitialized = false;
+    // --- Persistencia del panel de estación entre re-renders (bug móvil) ---
+    this._activePopupStationId = null; // estación cuyo popup está abierto
+    this._rebuildingMarkers = false;   // true mientras clearLayers() destruye popups
+    this._stationById = new Map();     // id -> estación del último render (para restaurar popups)
+    this._lastFuelTypeInfo = null;     // combustible activo del último render
+    this._stationPopup = null;         // popup "independiente" (no ligado a marcador)
   }
 
   /**
@@ -148,6 +154,38 @@ class MitecoMap {
     this.map.addLayer(this.markersGroup);
     this.isInitialized = true;
 
+    // Lleva la cuenta de qué estación tiene el popup abierto (tanto en popups
+    // ligados a marcadores como en el popup independiente) y conecta el botón
+    // de favoritos de cualquiera de ellos. En móvil esto permite restaurar el
+    // panel de información cuando un re-render del mapa (filtros, GPS en
+    // vivo...) destruye los marcadores.
+    this.map.on('popupopen', (e) => {
+      const source = e.popup && e.popup._source;
+      const id = (source && source._stationId) || (e.popup && e.popup._stationId);
+      if (!id) return;
+      this._activePopupStationId = id;
+      const btn = document.querySelector(`.popup-fav-btn[data-id="${id}"]`);
+      if (btn && window.favoritesManager && !btn.dataset.wired) {
+        btn.dataset.wired = '1';
+        btn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          const nowFav = window.favoritesManager.toggleFavorite(id);
+          btn.innerHTML = nowFav ? '★' : '☆';
+          btn.classList.toggle('active', nowFav);
+          if (window.app) window.app.onFavoritesChanged();
+        });
+      }
+    });
+    this.map.on('popupclose', (e) => {
+      // Solo lo damos por "cerrado por el usuario" si no estamos reconstruyendo
+      // marcadores y es el popup que estamos siguiendo.
+      const source = e.popup && e.popup._source;
+      const id = (source && source._stationId) || (e.popup && e.popup._stationId);
+      if (this._rebuildingMarkers) return;
+      if (id && id !== this._activePopupStationId) return;
+      this._activePopupStationId = null;
+    });
+
     // Handle container resize gracefully
     setTimeout(() => {
       this.map.invalidateSize();
@@ -280,15 +318,69 @@ class MitecoMap {
   }
 
   /**
+   * Abre el panel de información de una estación usando un POPUP
+   * INDEPENDIENTE (no ligado a ningún marcador). ¿Por qué? Al re-renderizar
+   * el mapa (filtros, GPS en vivo...) los marcadores se destruyen y
+   * MarkerCluster (chunkedLoading) vuelve a agruparlos ~300 ms después en
+   * chunks asíncronos; cada 'remove' de un marcador cierra su popup ligado
+   * (bindPopup registra remove: closePopup). Un popup a nivel de mapa no
+   * recibe esos eventos, así que el panel permanece abierto hasta que el
+   * usuario lo cierre o seleccione otra estación.
+   *
+   * En modo restauración se desactiva el autoPan: al re-renderizar no se
+   * debe "tirar" de la cámara hacia el pin, solo mantener el panel visible.
+   */
+  openStationPopupAt(station, restoreMode = false) {
+    if (!this.map || !station || !station.hasCoords) return;
+    if (!this._stationPopup) {
+      this._stationPopup = L.popup({
+        maxWidth: 320,
+        autoClose: true,
+        className: 'station-custom-leaflet-popup'
+      });
+    }
+    const popup = this._stationPopup;
+    const prevAutoPan = popup.options.autoPan;
+    if (restoreMode) popup.options.autoPan = false;
+    try {
+      popup._stationId = station.id;
+      popup
+        .setLatLng([station.lat, station.lng])
+        .setContent(this.createPopupContent(station, this._lastFuelTypeInfo || window.FUEL_TYPES.gasolina95));
+      this.map.openPopup(popup);
+    } finally {
+      if (restoreMode) popup.options.autoPan = prevAutoPan;
+    }
+  }
+
+  /**
    * Update map markers with new stations dataset
    */
   renderStations(stations, fuelTypeInfo, stats, autoFit = false) {
     if (!this.map || !this.markersGroup) return;
 
+    this._lastFuelTypeInfo = fuelTypeInfo;
+
+    // Recuerda el panel abierto para restaurarlo tras la reconstrucción
+    const reopenStationId = this._activePopupStationId;
+    this._rebuildingMarkers = true;
+
+    // Cierra el popup independiente durante el rebuild: su capa en el mapa
+    // interfiere con el pintado asíncrono (chunkedLoading) de MarkerCluster
+    // cuando el dataset es grande; se restaura justo después.
+    const stationPopupWasOpen = !!(this._stationPopup && this._stationPopup._map);
+    if (stationPopupWasOpen) this.map.closePopup(this._stationPopup);
+
     this.markersGroup.clearLayers();
     this.currentMarkers.clear();
+    this._stationById.clear();
 
     const validLatLngs = [];
+
+    for (let i = 0; i < stations.length; i++) {
+      const s = stations[i];
+      this._stationById.set(s.id, s);
+    }
 
     // Limit map pins to 1000 at a time for maximum smoothness
     const maxPins = Math.min(stations.length, 1000);
@@ -304,30 +396,31 @@ class MitecoMap {
         icon: icon,
         title: `${s.rotulo} - ${s.currentPrice.toFixed(3)}€`
       });
+      marker._stationId = s.id; // usado para seguir el popup abierto (popupopen)
 
-      // Bind rich popup
+      // Bind rich popup (interacción táctil directa con el pin)
       marker.bindPopup(() => this.createPopupContent(s, fuelTypeInfo), {
         maxWidth: 320,
         className: 'station-custom-leaflet-popup'
       });
 
-      marker.on('popupopen', () => {
-        // Wire popup favorite button
-        const btn = document.querySelector(`.popup-fav-btn[data-id="${s.id}"]`);
-        if (btn && window.favoritesManager) {
-          btn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const nowFav = window.favoritesManager.toggleFavorite(s.id);
-            btn.innerHTML = nowFav ? '★' : '☆';
-            btn.classList.toggle('active', nowFav);
-            if (window.app) window.app.onFavoritesChanged();
-          });
-        }
-      });
-
       this.markersGroup.addLayer(marker);
       this.currentMarkers.set(s.id, marker);
       validLatLngs.push([s.lat, s.lng]);
+    }
+
+    this._rebuildingMarkers = false;
+
+    // Restaura el panel de información si la estación sigue en el dataset.
+    if (reopenStationId) {
+      const st = this._stationById.get(reopenStationId);
+      if (st && st.hasCoords) {
+        this.openStationPopupAt(st, true);
+      } else {
+        // La estación ya no está en los resultados: cierra el panel.
+        if (this._stationPopup && this._stationPopup._map) this.map.closePopup(this._stationPopup);
+        this._activePopupStationId = null;
+      }
     }
 
     if (autoFit && validLatLngs.length > 0) {
@@ -339,19 +432,20 @@ class MitecoMap {
   }
 
   /**
-   * Pan to station and open popup
+   * Pan to station and open its info panel
    */
   flyToStation(station) {
     if (!this.map || !station || !station.hasCoords) return;
 
     this.map.setView([station.lat, station.lng], 15, { animate: true });
 
-    const marker = this.currentMarkers.get(station.id);
-    if (marker) {
-      setTimeout(() => {
-        marker.openPopup();
-      }, 300);
-    }
+    setTimeout(() => {
+      // Usa siempre los datos frescos del último render (distancia calculada,
+      // precio actual...) por si un re-render (p. ej. GPS en vivo) actualizó
+      // el dataset entre medias.
+      const target = this._stationById.get(station.id) || station;
+      this.openStationPopupAt(target);
+    }, 300);
   }
 
   /**

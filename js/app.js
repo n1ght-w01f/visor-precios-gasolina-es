@@ -1044,6 +1044,8 @@ class AppController {
 
     this.state.trackingActive = true;
     this.state.maxDistance = this.state.gpsRadius;
+    this._lastFilteredLocation = null;
+    this._lastFilteredRadius = this.state.gpsRadius;
 
     // Lock & gray out manual filters while tracking
     this.setFiltersLocked(true);
@@ -1088,6 +1090,8 @@ class AppController {
     this.state.trackingActive = false;
     this.state.userLocation = null;
     this.state.maxDistance = null;
+    this._lastFilteredLocation = null;
+    this._lastFilteredRadius = null;
 
     this.setFiltersLocked(false);
     this.updateRadiusPanelVisibility(false);
@@ -1116,6 +1120,11 @@ class AppController {
 
   /**
    * Real-time position callback: fires continuously while the user moves.
+   * watchPosition (alta precisión) dispara varias veces por segundo; para no
+   * re-filtrar y re-renderizar listas/mapa en cada tick —lo que en móvil
+   * costaba rendimiento y destruía el panel de la estación abierta— solo se
+   * vuelven a aplicar los filtros cuando la posición cambia de forma relevante
+   * (~25 m) o cuando cambia el radio configurado.
    */
   onTrackingPosition(pos) {
     if (!this.state.trackingActive) return;
@@ -1138,7 +1147,16 @@ class AppController {
       }
     }
 
-    this.applyFilters(false);
+    const prev = this._lastFilteredLocation;
+    const radiusChanged = this._lastFilteredRadius !== this.state.maxDistance;
+    const movedEnough = !prev ||
+      this.api.calculateDistance(prev.lat, prev.lng, lat, lng) >= 0.025; // ~25 m
+
+    if (movedEnough || radiusChanged) {
+      this._lastFilteredLocation = { lat: lat, lng: lng };
+      this._lastFilteredRadius = this.state.maxDistance;
+      this.applyFilters(false);
+    }
   }
 
   /**

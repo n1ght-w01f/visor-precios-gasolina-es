@@ -25,20 +25,45 @@ El proyecto incluye varios estilos visuales completos. El selector 🎨 del head
 
 ## Cómo funciona por dentro
 
-### Descarga de datos (`js/api.js`)
+### Descarga de datos con fallback entre varias APIs (`js/api.js` + `js/datasources.js`)
 
-Al abrir la aplicación, intenta descargar el JSON oficial del MITECO (~12 MB) de estas formas en orden:
+Al abrir la aplicación, primero consulta la **caché local** (IndexedDB, caducidad de 30 minutos). Si hay datos frescos, no se hace ninguna petición.
 
-1. **Petición directa** a `https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/...`
-2. Si falla (por CORS u otras restricciones de red), prueba con **proxies públicos de respaldo**:
-   - `https://api.allorigins.win/raw?url=...`
-   - `https://corsproxy.io/?...`
-   - `https://api.codetabs.com/v1/proxy?quest=...`
-3. Si ninguno funciona, usa la **caché guardada localmente** (IndexedDB del navegador).
+Si toca descargar datos actualizados, se recorre un **registro de fuentes ordenado por prioridad** (definido en `js/datasources.js`). Cada fuente gestiona sus propios transportes (petición directa y, si el endpoint no tiene CORS, proxies públicos de respaldo) y su propio timeout. Si una fuente falla —error de red, timeout, **HTTP 503** u otro código de error, respuesta inesperada o dataset vacío— se pasa automáticamente a la siguiente:
 
-Los datos descargados se guardan en **IndexedDB** con una caducidad de 30 minutos. La próxima vez que abras la app, los datos se cargan instantáneamente desde la caché sin hacer ninguna petición nueva.
+| Prioridad | Fuente | Qué aporta |
+|---|---|---|
+| 1 | **API oficial MITECO/MINETUR** — `energia.serviciosmin.gob.es/ServiciosRESTCarburantes/.../EstacionesTerrestres/` (dominio vigente, con CORS) y como espejo de respaldo `sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/.../EstacionesTerrestres/` (el dominio clásico, que estuvo devolviendo 503) | Datos oficiales (~11.500 estaciones). Directa + proxies CORS de respaldo |
+| 2 | **Gasolina hoy (preciosgasolina.es)** — `preciosgasolina.es/datos/gasolineras-hoy.csv` | Descarga completa en CSV (CC BY 4.0), CORS abierto, misma base de datos ministerial |
+| 3 | **Precioil** — `api.precioil.es/estaciones` | JSON con CORS abierto; se filtran las estaciones españolas (conservan el ID del Ministerio) |
+| 4 | **Datos Abiertos MITECO** — XLS oficial del Geoportal de Gasolineras (recurso del catálogo `datosabiertos.miteco.gob.es`) | Último recurso; descarga el XLS (~8 MB) y lo parsea con SheetJS cargado bajo demanda desde CDN |
 
-Los precios del JSON del MITECO vienen con coma decimal española (`"1,589"`). La app los convierte a número (`1.589`) para poder operar con ellos. Las coordenadas también vienen con coma (`"41,38879"`) y se convierten igual.
+Si **todas** las fuentes fallan, se usan los datos de la **última sesión guardados en caché** (modo "stale") y, si no hay caché, se muestra el error con botón de reintentar. La pantalla de carga indica en todo momento qué fuente se está probando y la consola registra el motivo de cada descarte.
+
+#### Añadir o configurar fuentes nuevas
+
+Cada fuente es un objeto registrado en `js/datasources.js`:
+
+```js
+DataSourceRegistry.register({
+  id: 'mi-fuente',            // identificador único
+  label: 'Mi API nueva',      // nombre legible (logs y pantalla de carga)
+  priority: 25,               // MENOR = se intenta antes (los incluidos: 10, 20, 30, 40)
+  enabled: true,              // pon false para saltarla sin borrarla
+  timeoutMs: 20000,           // timeout por intento de transporte
+  useProxies: true,           // usar proxies CORS públicos si la directa falla
+  async fetch({ onProgress }) {
+    // ...descarga y normaliza...
+    return { stations: [...], dateString: '2026-01-01 12:00' };
+  }
+});
+```
+
+El adaptador debe normalizar su respuesta al **modelo interno** de la app (el esquema crudo del MITECO que espera `processDataset()`: claves `IDEESS`, `Rótulo`, `Dirección`, `Municipio`, `Provincia`, `C.P.`, `Horario`, `Latitud`, `Longitud (WGS84)`, `Tipo Venta` y `Precio <Carburante>`). Para ayudar a normalizar, `js/datasources.js` expone utilidades (`buildCanonicalStation`, `toPriceString`, `parseCsv`, `fetchJsonWithTransports`...) y mapeos de precios (`FUELS_MITECO_KEYS`). Todo lo demás (filtros por provincia/municipio, GPS/radio, mapa, estadísticas) funciona sin cambios porque consume el modelo normalizado.
+
+Los endpoints y opciones (API key de Precioil, URLs, CDN del parser XLS) están centralizados en el objeto `DATASOURCE_CONFIG` al principio de `js/datasources.js`.
+
+Los precios de todas las fuentes se convierten a número (`"1,589"` y `"1.589"` → `1.589`); las coordenadas igual (`"41,38879"` → `41.38879`).
 
 ### Filtros y búsqueda en vivo (`js/app.js`)
 
@@ -121,7 +146,8 @@ https://tu-usuario.github.io/miteco-carburantes/?provincia=BARCELONA&municipio=M
 │   ├── editorial.css     → Estilo "Ruta de Papel"
 │   └── readme.md         → Cómo crear y añadir estilos nuevos
 └── js/
-    ├── api.js            → Descarga de datos, caché, filtros y motor de búsqueda
+    ├── api.js            → Caché, filtros y motor de búsqueda sobre el modelo interno
+    ├── datasources.js    → Registro de fuentes de datos (fallback multi-API) y adaptadores
     ├── map.js            → Mapa Leaflet (capas libres), marcadores y popups
     ├── chart.js          → Gráfica de distribución de precios y estadísticas
     └── app.js            → Controlador principal: UI, eventos, tabla, selector de estilos, URL
@@ -143,6 +169,7 @@ https://tu-usuario.github.io/miteco-carburantes/?provincia=BARCELONA&municipio=M
 
 ## Limitaciones conocidas
 
-- La aplicación descarga ~12 MB de datos en la primera carga. En conexiones lentas puede tardar varios segundos.
-- El JSON del MITECO no tiene CORS habilitado para todos los navegadores. Si la petición directa falla, la app usa proxies públicos de respaldo automáticamente. Si todos los proxies fallan (poco frecuente), se usan los datos guardados de la última sesión.
+- La primera carga (sin caché) descarga entre ~8 y ~12 MB según la fuente que responda. En conexiones lentas puede tardar varios segundos.
+- Algunos operadores españoles bloquean temporalmente rangos de IP de Cloudflare por una resolución judicial (caso LaLiga). Si `api.preciosgasolina.es` / `preciosgasolina.es` cae en ese bloqueo, la fuente 2 fallará y el fallback pasará automáticamente a Precioil u otras fuentes.
+- La API oficial del MITECO se sirve desde dos dominios: `energia.serviciosmin.gob.es` (vigente, con CORS) y `sedeaplicaciones.minetur.gob.es` (clásico, sin CORS y con episodios de 503). La app prueba el primero y usa el segundo solo como espejo.
 - La función de distancia GPS requiere permiso explícito del usuario y conexión HTTPS.

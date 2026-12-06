@@ -1,16 +1,14 @@
 /**
  * MITECO Fuel Tracker - API & Data Management Module
- * Handles resilient fetching with multiple proxies, IndexedDB caching,
- * data normalization, geospatial distance calculations, and fast in-memory filtering.
+ * Handles resilient data fetching through the multi-source fallback registry
+ * (see js/datasources.js), IndexedDB caching, data normalization, geospatial
+ * distance calculations, and fast in-memory filtering.
  */
 
 const API_CONFIG = {
-  DIRECT_URL: 'https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/EstacionesTerrestres/',
-  PROXIES: [
-    (url) => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`,
-    (url) => `https://corsproxy.io/?${encodeURIComponent(url)}`,
-    (url) => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}`
-  ],
+  // Los endpoints y proxies de cada fuente viven ahora en js/datasources.js
+  // (sistema modular de fallback entre APIs). Aquí solo queda la configuración
+  // de la caché local.
   CACHE_DB_NAME: 'MitecoFuelDB',
   CACHE_STORE_NAME: 'fuel_stations',
   CACHE_META_KEY: 'miteco_cache_metadata',
@@ -185,7 +183,16 @@ class MitecoAPI {
   }
 
   /**
-   * Fetch data with resilient multi-tier fallback
+   * Fetch data with resilient multi-source fallback.
+   *
+   * Arquitectura híbrida y extensible (ver js/datasources.js):
+   *  1. Caché local (IndexedDB) si está fresca.
+   *  2. Recorre el registro de fuentes ordenado por prioridad:
+   *     miteco-rest → gasolina-hoy → precioil → miteco-datosabiertos.
+   *     Cada fuente gestiona sus propios transportes (directa + proxies CORS)
+   *     y su timeout; cualquier fallo (red, timeout, HTTP 503/5xx, formato
+   *     inesperado, dataset vacío) pasa automáticamente a la siguiente fuente.
+   *  3. Si todas fallan, usa la caché "stale" de la última sesión.
    */
   async fetchFuelData(onProgress = () => {}, forceRefresh = false) {
     // 1. Check local cache first if not forced
@@ -201,72 +208,23 @@ class MitecoAPI {
       }
     }
 
-    onProgress({ stage: 'fetching', message: 'Conectando con la API oficial del Ministerio (MITECO)...' });
+    onProgress({ stage: 'fetching', message: 'Conectando con las fuentes de datos...' });
 
-    let rawData = null;
-    let successfulStrategy = '';
+    // 2. Multi-source fallback chain (js/datasources.js). Cada adaptador
+    //    normaliza su API al modelo interno (esquema crudo MITECO).
+    let result = null;
+    const registry = window.DataSourceRegistry;
 
-    // Strategy 1: Direct fetch with standard headers
-    try {
-      onProgress({ stage: 'fetching', message: 'Descargando datos directamente del MITECO (11.000+ estaciones)...' });
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 12000);
-
-      const res = await fetch(API_CONFIG.DIRECT_URL, {
-        method: 'GET',
-        headers: {
-          'Accept': 'application/json'
-        },
-        signal: controller.signal
-      });
-      clearTimeout(timeoutId);
-
-      if (res.ok) {
-        rawData = await res.json();
-        successfulStrategy = 'direct';
-      }
-    } catch (err) {
-      console.warn('Direct fetch failed or CORS blocked. Switching to backup proxies...', err);
-    }
-
-    // Strategy 2 & 3: Fallback through public CORS proxies
-    if (!rawData || !rawData.ListaEESSPrecio) {
-      for (let i = 0; i < API_CONFIG.PROXIES.length; i++) {
-        try {
-          const proxyUrl = API_CONFIG.PROXIES[i](API_CONFIG.DIRECT_URL);
-          onProgress({ stage: 'fetching', message: `Probando pasarela de respaldo #${i + 1}...` });
-          
-          const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), 18000);
-
-          const res = await fetch(proxyUrl, { signal: controller.signal });
-          clearTimeout(timeoutId);
-
-          if (res.ok) {
-            const json = await res.json();
-            // Handle different proxy encapsulation formats (e.g. allorigins contents)
-            if (json.ListaEESSPrecio) {
-              rawData = json;
-              successfulStrategy = `proxy_${i + 1}`;
-              break;
-            } else if (json.contents) {
-              try {
-                rawData = JSON.parse(json.contents);
-                successfulStrategy = `proxy_${i + 1}_contents`;
-                break;
-              } catch (e) {
-                // not json string
-              }
-            }
-          }
-        } catch (proxyErr) {
-          console.warn(`Proxy #${i + 1} failed:`, proxyErr);
-        }
+    if (registry && typeof registry.fetchFirstAvailable === 'function') {
+      try {
+        result = await registry.fetchFirstAvailable(onProgress);
+      } catch (err) {
+        console.warn('Todas las fuentes de datos han fallado:', err.message);
       }
     }
 
-    // Strategy 4: Fallback to stale cache if online download fails entirely
-    if (!rawData || !rawData.ListaEESSPrecio) {
+    // 3. Fallback to stale cache if every source failed
+    if (!result) {
       const staleCached = await this.loadFromCache();
       if (staleCached && staleCached.data) {
         onProgress({ stage: 'cache_stale', message: 'Aviso: Usando datos guardados previamente por fallo de conexión.' });
@@ -275,22 +233,27 @@ class MitecoAPI {
         this.processDataset();
         return { source: 'stale_cache', count: this.processedStations.length, timestamp: this.lastUpdated };
       }
-      throw new Error('No se pudo obtener la base de datos de gasolineras ni directa ni mediante pasarelas de respaldo.');
+      throw new Error('No se pudo obtener la base de datos de gasolineras de ninguna fuente (oficial ni respaldos). Comprueba tu conexión.');
     }
 
     onProgress({ stage: 'processing', message: 'Indexando y optimizando 11.000+ estaciones de servicio...' });
-    
-    this.rawStations = rawData.ListaEESSPrecio;
+
+    this.rawStations = result.stations;
+    this.currentSourceName = result.sourceLabel || result.sourceId || 'desconocida';
     this.lastUpdated = new Date();
     this.processDataset();
     await this.saveToCache(this.rawStations, this.lastUpdated.getTime());
 
-    onProgress({ stage: 'ready', message: '¡Datos listos y actualizados!' });
+    onProgress({ stage: 'ready', message: `¡Datos listos y actualizados! (fuente: ${this.currentSourceName})` });
+    console.info(`[Fuentes de datos] Dataset cargado vía: ${this.currentSourceName}`, result.meta || '');
+
     return {
-      source: successfulStrategy,
+      source: result.sourceId,
+      sourceLabel: result.sourceLabel,
+      meta: result.meta || null,
       count: this.processedStations.length,
       timestamp: this.lastUpdated,
-      dateString: rawData.Fecha || this.lastUpdated.toLocaleString()
+      dateString: result.dateString || this.lastUpdated.toLocaleString()
     };
   }
 
@@ -308,20 +271,25 @@ class MitecoAPI {
 
   /**
    * Parse Spanish price string "1,589" -> float 1.589
+   * (también acepta números y "1.589" con punto: los adaptadores de
+   * otras APIs normalizan a texto, pero la app es tolerante por si acaso)
    */
   parsePrice(val) {
-    if (!val || typeof val !== 'string') return null;
-    const clean = val.replace(',', '.').trim();
+    if (val === null || val === undefined || val === '') return null;
+    if (typeof val === 'number') return isFinite(val) && val > 0 ? val : null;
+    const clean = String(val).replace(',', '.').trim();
     const num = parseFloat(clean);
     return isNaN(num) || num <= 0 ? null : num;
   }
 
   /**
    * Parse coordinate string "39,211417" -> float 39.211417
+   * (también acepta números ya parseados por adaptadores externos)
    */
   parseCoord(val) {
-    if (!val || typeof val !== 'string') return null;
-    const clean = val.replace(',', '.').trim();
+    if (val === null || val === undefined || val === '') return null;
+    if (typeof val === 'number') return isFinite(val) ? val : null;
+    const clean = String(val).replace(',', '.').trim();
     const num = parseFloat(clean);
     return isNaN(num) ? null : num;
   }
