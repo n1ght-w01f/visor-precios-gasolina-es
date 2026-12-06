@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="es" data-theme="dark">
+<html lang="en" data-theme="dark">
 
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description"
-    content="Consulta en tiempo real los precios oficiales de gasolineras en España según el Ministerio (MITECO). Encuentra la gasolina 95 y diésel más baratos con mapa interactivo y filtros por marca o municipio.">
-  <title>Precios Carburantes España | Datos Oficiales MITECO</title>
+    content="Check live fuel prices of service stations across Europe from official open data. Find the cheapest petrol and diesel with an interactive map and filters by brand or city.">
+  <title>Fuel Prices Europe | Live Station Prices &amp; Map</title>
 
   <!-- Google Fonts: Outfit & Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -25,19 +25,19 @@
   <link rel="stylesheet" href="css/default.css" id="app-style-link">
 </head>
 
-<body>
+<body data-i18n-document-title="app.title">
 
   <!-- Loading Screen Overlay -->
   <div id="loading-overlay" class="loading-overlay-screen">
     <div class="loading-brand-visual">
       <div class="loading-fuel-icon">⛽</div>
-      <h2>Carburantes España</h2>
-      <p>Base de Datos Oficial MITECO</p>
+      <h2 data-i18n="loading.brand">⛽ Fuel Prices</h2>
+      <p data-i18n="loading.subtitle">Official open data</p>
     </div>
     <div class="loading-progress-container">
       <div id="loading-progress-fill" class="loading-progress-fill"></div>
     </div>
-    <div id="loading-status-text" class="loading-status-text">Conectando con el servidor ministerial...</div>
+    <div id="loading-status-text" class="loading-status-text" data-i18n="loading.connecting">Connecting to data sources...</div>
   </div>
 
   <!-- Header -->
@@ -46,71 +46,45 @@
       <div class="brand-logo-area">
         <div class="brand-icon-wrapper">⛽</div>
         <div class="brand-titles">
-          <h1>Precios Carburantes <span class="official-badge">MITECO OFICIAL</span></h1>
-          <p class="brand-subtitle">Comparador en tiempo real de más de 11.000 estaciones de servicio</p>
+          <h1><span data-i18n="app.name">Fuel Prices</span> <span class="official-badge" data-i18n="app.badge">OFFICIAL DATA</span></h1>
+          <p class="brand-subtitle" data-i18n="app.subtitle">Live price comparison of 20,000+ service stations across Europe</p>
         </div>
       </div>
 
       <div class="header-actions-area">
         <div class="live-status-pill">
           <span class="status-dot-pulse"></span>
-          <span>Actualizado: <strong id="last-update-time">Cargando...</strong></span>
+          <span><span data-i18n="header.updated">Updated: </span><strong id="last-update-time">--</strong></span>
         </div>
 
-        <button id="btn-refresh-data" class="btn btn-outline btn-sm" title="Forzar actualización desde la API">
-          🔄 Refrescar
-        </button>
+        <select id="country-selector" class="style-selector" data-i18n-title="header.country"
+          aria-label="Country">
+        </select>
 
-        <button id="btn-theme-toggle" class="btn btn-outline btn-sm">
-          ☀️ Modo Claro
-        </button>
+        <select id="lang-selector" class="style-selector" data-i18n-title="header.language"
+          aria-label="Language">
+          <option value="en">🌐 EN</option>
+          <option value="es">🌐 ES</option>
+          <option value="fr">🌐 FR</option>
+        </select>
 
-        <select id="style-selector" class="style-selector" title="Cambiar el estilo visual de la interfaz">
-          <option value="default">Estilos…</option>
+        <button id="btn-refresh-data" class="btn btn-outline btn-sm" data-i18n="header.refresh"
+          data-i18n-title="header.refresh" title="Force a data refresh from the APIs">🔄 Refresh</button>
+
+        <button id="btn-theme-toggle" class="btn btn-outline btn-sm">☀️ Light mode</button>
+
+        <select id="style-selector" class="style-selector" data-i18n-title="header.styles"
+          title="Change the visual style of the interface" aria-label="Visual style">
+          <option value="default">Styles…</option>
         </select>
       </div>
     </div>
   </header>
 
   <!-- Fuel Selector Navigation Tabs -->
-  <nav class="fuels-nav-bar" aria-label="Tipos de Combustible">
-    <div class="fuels-scroll-wrapper">
-      <button class="fuel-pill-btn active" data-fuel="gasolina95">
-        <span class="fuel-pill-dot" style="background: #10b981;"></span>
-        Gasolina 95 E5
-      </button>
-      <button class="fuel-pill-btn" data-fuel="gasoleoA">
-        <span class="fuel-pill-dot" style="background: #3b82f6;"></span>
-        Gasóleo A (Diésel)
-      </button>
-      <button class="fuel-pill-btn" data-fuel="gasolina98">
-        <span class="fuel-pill-dot" style="background: #8b5cf6;"></span>
-        Gasolina 98 E5
-      </button>
-      <button class="fuel-pill-btn" data-fuel="gasoleoPremium">
-        <span class="fuel-pill-dot" style="background: #6366f1;"></span>
-        Diésel Premium
-      </button>
-      <button class="fuel-pill-btn" data-fuel="gasoleoB">
-        <span class="fuel-pill-dot" style="background: #f59e0b;"></span>
-        Gasóleo B
-      </button>
-      <button class="fuel-pill-btn" data-fuel="glp">
-        <span class="fuel-pill-dot" style="background: #ec4899;"></span>
-        GLP (Autogás)
-      </button>
-      <button class="fuel-pill-btn" data-fuel="gnc">
-        <span class="fuel-pill-dot" style="background: #14b8a6;"></span>
-        GNC
-      </button>
-      <button class="fuel-pill-btn" data-fuel="adblue">
-        <span class="fuel-pill-dot" style="background: #06b6d4;"></span>
-        AdBlue
-      </button>
-      <button class="fuel-pill-btn" data-fuel="dieselRenovable">
-        <span class="fuel-pill-dot" style="background: #84cc16;"></span>
-        HVO Renovable
-      </button>
+  <nav class="fuels-nav-bar" aria-label="Fuel types">
+    <div class="fuels-scroll-wrapper" id="fuels-scroll-wrapper">
+      <!-- Rendered dynamically per country (renderFuelPills) -->
     </div>
   </nav>
 
@@ -126,76 +100,81 @@
             <circle cx="11" cy="11" r="8"></circle>
             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
           </svg>
-          <input type="text" id="input-main-search" class="search-input"
-            placeholder="Buscar por municipio, marca, dirección o C.P..." autocomplete="off">
+          <input type="text" id="input-main-search" class="search-input" autocomplete="off"
+            data-i18n-placeholder="search.placeholder"
+            placeholder="Search by city, brand, address or postal code...">
         </div>
 
-        <!-- Multi-select Provincia (con buscador escribiendo, útil en móvil) -->
+        <!-- Multi-select Province/Region picker (type-to-search, mobile friendly) -->
         <div class="multi-picker" id="picker-province">
           <button type="button" class="picker-trigger" id="filter-province" aria-haspopup="listbox"
-            aria-expanded="false" title="Filtrar por provincia (puedes elegir varias)">
-            <span class="picker-summary">Todas las Provincias</span>
+            aria-expanded="false" data-i18n-title="filter.provinceTitle"
+            title="Filter by province or region (multi-select)">
+            <span class="picker-summary" data-i18n="filter.provinces">All Provinces / Regions</span>
             <span class="picker-caret">▾</span>
           </button>
           <div class="picker-panel" hidden>
             <div class="picker-search-row">
-              <input type="text" class="picker-search" placeholder="🔍 Buscar provincia…"
-                autocomplete="off" aria-label="Buscar provincia">
+              <input type="text" class="picker-search" autocomplete="off" aria-label="Search province"
+                data-i18n-placeholder="filter.searchProvince"
+                placeholder="🔍 Search province/region…">
             </div>
             <div class="picker-options" role="listbox" aria-multiselectable="true"></div>
             <div class="picker-footer">
-              <button type="button" class="picker-clear">✖ Quitar todas</button>
-              <span class="picker-footer-count">0 seleccionadas</span>
+              <button type="button" class="picker-clear" data-i18n="filter.clearProvinces">✖ Clear all</button>
+              <span class="picker-footer-count">0 selected</span>
             </div>
           </div>
         </div>
 
-        <!-- Multi-select Municipio (con buscador escribiendo, útil en móvil) -->
+        <!-- Multi-select Municipality/City picker (type-to-search, mobile friendly) -->
         <div class="multi-picker" id="picker-municipio">
           <button type="button" class="picker-trigger" id="filter-municipio" aria-haspopup="listbox"
-            aria-expanded="false" title="Filtrar por municipio (puedes elegir varios, incluso de distintas provincias)">
-            <span class="picker-summary">Todos los Municipios</span>
+            aria-expanded="false" data-i18n-title="filter.municipalityTitle"
+            title="Filter by municipality or city (multi-select)">
+            <span class="picker-summary" data-i18n="filter.municipalities">All Municipalities / Cities</span>
             <span class="picker-caret">▾</span>
           </button>
           <div class="picker-panel" hidden>
             <div class="picker-search-row">
-              <input type="text" class="picker-search" placeholder="🔍 Buscar municipio o ciudad…"
-                autocomplete="off" aria-label="Buscar municipio">
+              <input type="text" class="picker-search" autocomplete="off" aria-label="Search municipality"
+                data-i18n-placeholder="filter.searchMunicipality"
+                placeholder="🔍 Search municipality/city…">
             </div>
             <div class="picker-options" role="listbox" aria-multiselectable="true"></div>
             <div class="picker-footer">
-              <button type="button" class="picker-clear">✖ Quitar todos</button>
-              <span class="picker-footer-count">0 seleccionados</span>
+              <button type="button" class="picker-clear" data-i18n="filter.clearMunicipalities">✖ Clear all</button>
+              <span class="picker-footer-count">0 selected</span>
             </div>
           </div>
         </div>
 
-        <button id="btn-get-location" class="btn btn-outline btn-sm" title="Activar modo GPS en tiempo real">
-          📍 Mi ubicación
-        </button>
+        <button id="btn-get-location" class="btn btn-outline btn-sm" data-i18n="filter.gps"
+          data-i18n-title="filter.gps" title="Enable real-time GPS mode">📍 My location</button>
 
         <div id="gps-radius-panel" class="gps-radius-panel" hidden>
-          <span class="gps-radius-label">📡 Radio</span>
+          <span class="gps-radius-label" data-i18n="filter.radius">📡 Radius</span>
           <input type="range" id="gps-radius-slider" class="gps-radius-slider" min="1" max="50" step="1" value="10">
           <span class="gps-radius-value-box">
             <input type="text" id="gps-radius-value" class="gps-radius-value" inputmode="numeric"
-              title="Radio en kilómetros (1 - 50). Escribe el valor y pulsa Enter."> km
+              data-i18n-title="filter.radiusKmTitle"
+              title="Radius in km (1 - 50). Type the value and press Enter."> km
           </span>
         </div>
 
-        <select id="select-sort-order" class="select-filter" aria-label="Ordenar resultados">
-          <option value="price_asc">💰 Precio: Más barato primero</option>
-          <option value="price_desc">📈 Precio: Más caro primero</option>
-          <option value="distance_asc" disabled>📍 Distancia: Más cercana</option>
-          <option value="rotulo_asc">🔤 Marca: Alfabético</option>
-          <option value="municipio_asc">🏘️ Municipio: Alfabético</option>
+        <select id="select-sort-order" class="select-filter" data-i18n-aria-label="sort.priceAsc" aria-label="Sort results">
+          <option value="price_asc" data-i18n="sort.priceAsc">💰 Price: cheapest first</option>
+          <option value="price_desc" data-i18n="sort.priceDesc">📈 Price: most expensive first</option>
+          <option value="distance_asc" disabled data-i18n="sort.distanceAsc">📍 Distance: nearest</option>
+          <option value="rotulo_asc" data-i18n="sort.rotuloAsc">🔤 Brand: alphabetical</option>
+          <option value="municipio_asc" data-i18n="sort.municipioAsc">🏘️ City: alphabetical</option>
         </select>
 
-        <select id="filter-group-by" class="select-filter" aria-label="Agrupar resultados">
-          <option value="none">Sin agrupar</option>
-          <option value="municipio">📂 Agrupar por Municipio</option>
-          <option value="rotulo">🏢 Agrupar por Rótulo / Marca</option>
-          <option value="provincia">🗺️ Agrupar por Provincia</option>
+        <select id="filter-group-by" class="select-filter" data-i18n-aria-label="group.none" aria-label="Group results">
+          <option value="none" data-i18n="group.none">No grouping</option>
+          <option value="municipio" data-i18n="group.municipio">📂 Group by Municipality</option>
+          <option value="rotulo" data-i18n="group.rotulo">🏢 Group by Brand</option>
+          <option value="provincia" data-i18n="group.provincia">🗺️ Group by Province</option>
         </select>
       </div>
 
@@ -203,20 +182,18 @@
       <div class="filters-secondary-row">
         <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
           <button id="btn-filter-favorites" class="btn btn-outline btn-sm">
-            ⭐ Favoritas (<span id="fav-counter-badge">0</span>)
+            ⭐ <span data-i18n="favorites.label">Favorites</span> (<span id="fav-counter-badge">0</span>)
           </button>
 
           <div class="view-mode-tabs">
-            <button class="view-tab-btn active" data-view="split">Dividido</button>
-            <button class="view-tab-btn" data-view="list">Lista</button>
-            <button class="view-tab-btn" data-view="tabla">📊 Tabla</button>
-            <button class="view-tab-btn" data-view="map">Mapa</button>
+            <button class="view-tab-btn active" data-view="split" data-i18n="view.split">Split</button>
+            <button class="view-tab-btn" data-view="list" data-i18n="view.list">List</button>
+            <button class="view-tab-btn" data-view="tabla" data-i18n="view.table">📊 Table</button>
+            <button class="view-tab-btn" data-view="map" data-i18n="view.map">Map</button>
           </div>
 
-          <button id="btn-open-api-modal" class="btn btn-primary btn-sm"
-            title="Obtener el enlace de esta búsqueda para compartir">
-            🔗 Compartir
-          </button>
+          <button id="btn-open-api-modal" class="btn btn-primary btn-sm" data-i18n="share.button"
+            data-i18n-title="share.button" title="Get the shareable link of this search">🔗 Share</button>
         </div>
       </div>
 
@@ -227,25 +204,25 @@
   <main class="app-main-content" id="app-main-layout" data-view="split">
 
     <!-- Left Column: List, Stats & Bargains -->
-    <section class="list-pane-container" aria-label="Resultados y Estadísticas">
+    <section class="list-pane-container" aria-label="Results and statistics">
 
       <!-- Stats Metrics -->
       <div class="stats-summary-grid">
         <div class="stat-metric-card">
-          <div class="stat-label">Precio Mínimo</div>
+          <div class="stat-label" data-i18n="stats.min">Minimum price</div>
           <div class="stat-value val-min" id="stat-min-price">--</div>
         </div>
         <div class="stat-metric-card">
-          <div class="stat-label">Precio Medio</div>
+          <div class="stat-label" data-i18n="stats.avg">Average price</div>
           <div class="stat-value val-avg" id="stat-avg-price">--</div>
         </div>
         <div class="stat-metric-card">
-          <div class="stat-label">Precio Máximo</div>
+          <div class="stat-label" data-i18n="stats.max">Maximum price</div>
           <div class="stat-value val-max" id="stat-max-price">--</div>
         </div>
 
         <div class="savings-banner">
-          <span>💡 Ahorro potencial por depósito (50L) frente a la media:</span>
+          <span data-i18n="stats.savings">💡 Potential savings per tank (50L) versus the average:</span>
           <span class="savings-highlight" id="stat-savings-50l">--</span>
         </div>
       </div>
@@ -258,8 +235,8 @@
 
       <!-- Results Header Counter -->
       <div class="results-header-bar">
-        <span id="results-count-badge">Cargando gasolineras...</span>
-        <span id="stat-fuel-label">Gasolina 95 E5</span>
+        <span id="results-count-badge" data-i18n="results.loading">Loading stations...</span>
+        <span id="stat-fuel-label">--</span>
       </div>
 
       <!-- Station Cards List -->
@@ -271,27 +248,28 @@
       <div class="list-pagination-bar" id="list-pagination-bar">
         <span class="list-count-info" id="list-count-info">--</span>
         <div class="list-pagination-controls">
-          <select id="list-page-size" class="list-page-size" aria-label="Número de estaciones por página"
-            title="Cuántas estaciones mostrar de golpe en la lista">
-            <option value="10">10 por página</option>
-            <option value="30" selected>30 por página</option>
-            <option value="50">50 por página</option>
-            <option value="lazy">♾️ Todas (cargan al bajar, lazy)</option>
+          <select id="list-page-size" class="list-page-size" data-i18n-aria-label="list.pageSize10"
+            data-i18n-title="list.pageSize10" aria-label="Stations per page"
+            title="How many stations to show at once in the list">
+            <option value="10" data-i18n="list.pageSize10">10 per page</option>
+            <option value="30" selected data-i18n="list.pageSize30">30 per page</option>
+            <option value="50" data-i18n="list.pageSize50">50 per page</option>
+            <option value="lazy" data-i18n="list.pageSizeLazy">♾️ All (lazy load on scroll)</option>
           </select>
-          <button id="btn-list-prev" class="btn btn-outline btn-sm" title="Página anterior">◀</button>
-          <span id="list-page-indicator" class="list-page-indicator">Página 1 / 1</span>
-          <button id="btn-list-next" class="btn btn-outline btn-sm" title="Página siguiente">▶</button>
+          <button id="btn-list-prev" class="btn btn-outline btn-sm" data-i18n-aria-label="table.prev" title="Previous page">◀</button>
+          <span id="list-page-indicator" class="list-page-indicator">Page 1 / 1</span>
+          <button id="btn-list-next" class="btn btn-outline btn-sm" data-i18n-aria-label="table.next" title="Next page">▶</button>
         </div>
       </div>
     </section>
 
     <!-- Table View Section (Full Width when in table mode) -->
-    <section class="table-pane-container" id="table-view-section" aria-label="Tabla de Datos">
+    <section class="table-pane-container" id="table-view-section" aria-label="Data table">
       <div class="table-card-wrapper">
         <div class="table-toolbar-header">
           <div class="table-info-counter">
-            <span id="table-results-counter">0 estaciones encontradas</span>
-            <span class="table-group-badge" id="table-group-status-badge">Sin agrupar</span>
+            <span id="table-results-counter">0 stations found</span>
+            <span class="table-group-badge" id="table-group-status-badge">Not grouped</span>
           </div>
         </div>
 
@@ -299,17 +277,15 @@
           <table class="data-fuel-table" id="main-data-table">
             <thead>
               <tr>
-                <th class="th-sortable" data-sort="rank">#</th>
-                <th class="th-sortable" data-sort="rotulo">Rótulo / Empresa <span class="sort-indicator">↕</span></th>
-                <th class="th-sortable" data-sort="municipio">Municipio / Localidad <span
-                    class="sort-indicator">↕</span></th>
-                <th class="th-sortable" data-sort="provincia">Provincia <span class="sort-indicator">↕</span></th>
-                <th>Dirección</th>
-                <th>Horario</th>
-                <th class="th-sortable th-price" data-sort="price">Precio (€/L) <span class="sort-indicator">↕</span>
-                </th>
-                <th class="th-sortable th-dist" data-sort="dist">Distancia <span class="sort-indicator">↕</span></th>
-                <th class="th-actions">Acciones</th>
+                <th class="th-sortable" data-sort="rank" data-i18n="table.header.rank">#</th>
+                <th class="th-sortable" data-sort="rotulo"><span data-i18n="table.header.brand">Brand / Company</span> <span class="sort-indicator">↕</span></th>
+                <th class="th-sortable" data-sort="municipio"><span data-i18n="table.header.city">Municipality / City</span> <span class="sort-indicator">↕</span></th>
+                <th class="th-sortable" data-sort="provincia"><span data-i18n="table.header.province">Province / Region</span> <span class="sort-indicator">↕</span></th>
+                <th data-i18n="table.header.address">Address</th>
+                <th data-i18n="table.header.hours">Hours</th>
+                <th class="th-sortable th-price" data-sort="price"><span data-i18n="table.header.price">Price (€/L)</span> <span class="sort-indicator">↕</span></th>
+                <th class="th-sortable th-dist" data-sort="dist"><span data-i18n="table.header.distance">Distance</span> <span class="sort-indicator">↕</span></th>
+                <th class="th-actions" data-i18n="table.header.actions">Actions</th>
               </tr>
             </thead>
             <tbody id="table-stations-body">
@@ -319,20 +295,20 @@
         </div>
 
         <div class="table-pagination-bar">
-          <div class="pagination-info" id="pagination-info-text">Mostrando 1 - 50 de 11.382</div>
+          <div class="pagination-info" id="pagination-info-text">Showing 1 - 50 of 0</div>
           <div class="pagination-controls">
-            <button id="btn-page-prev" class="btn btn-outline btn-sm" disabled>◀ Anterior</button>
-            <span id="pagination-page-current" class="page-indicator">Página 1</span>
-            <button id="btn-page-next" class="btn btn-outline btn-sm">Siguiente ▶</button>
+            <button id="btn-page-prev" class="btn btn-outline btn-sm" disabled data-i18n="table.prev">◀ Previous</button>
+            <span id="pagination-page-current" class="page-indicator">Page 1</span>
+            <button id="btn-page-next" class="btn btn-outline btn-sm" data-i18n="table.next">Next ▶</button>
           </div>
         </div>
       </div>
     </section>
 
     <!-- Right Column: Interactive Leaflet Map -->
-    <section class="map-pane-container" aria-label="Mapa de Gasolineras">
-      <button id="btn-toggle-map" class="map-toggle-btn" title="Ocultar / mostrar mapa">
-        🗺️ <span>Ocultar mapa</span>
+    <section class="map-pane-container" aria-label="Station map">
+      <button id="btn-toggle-map" class="map-toggle-btn" title="Hide / show map">
+        🗺️ <span data-i18n="map.toggleHide">Hide map</span>
       </button>
       <div id="fuel-map"></div>
     </section>
@@ -342,7 +318,7 @@
   <!-- Station Details Modal Window -->
   <div id="station-detail-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-dialog">
-      <button class="modal-close-icon-btn" id="modal-close-btn" aria-label="Cerrar modal">✕</button>
+      <button class="modal-close-icon-btn" id="modal-close-btn" data-i18n-aria-label="modal.close" aria-label="Close modal">✕</button>
       <div id="modal-station-details">
         <!-- Injected dynamically -->
       </div>
@@ -352,17 +328,17 @@
   <!-- Share & JSON API Endpoint Modal -->
   <div id="api-share-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-dialog modal-dialog-lg">
-      <button class="modal-close-icon-btn" id="api-modal-close-btn" aria-label="Cerrar modal">✕</button>
+      <button class="modal-close-icon-btn" id="api-modal-close-btn" data-i18n-aria-label="modal.close" aria-label="Close modal">✕</button>
       <div class="modal-api-header">
-        <h3>🔗 Compartir Consulta</h3>
-        <p>Copia este enlace para compartir con cualquier persona esta búsqueda con todos sus filtros aplicados. Al abrirlo, se reconstruirá exactamente el mismo resultado.</p>
+        <h3 data-i18n="share.title">🔗 Share Query</h3>
+        <p data-i18n="share.body">Copy this link to share the current search with all its applied filters. Anyone opening it will see exactly the same result.</p>
       </div>
 
       <div class="api-modal-section">
-        <label class="api-field-label">🌐 Enlace Web Compartible (con los filtros actuales):</label>
+        <label class="api-field-label" data-i18n="share.label">🌐 Shareable web link (with current filters):</label>
         <div class="api-copy-row">
           <input type="text" id="input-shareable-web-url" class="api-url-input" readonly>
-          <button id="btn-copy-web-url" class="btn btn-primary btn-sm">📋 Copiar Enlace</button>
+          <button id="btn-copy-web-url" class="btn btn-primary btn-sm" data-i18n="share.copy">📋 Copy link</button>
         </div>
       </div>
     </div>
@@ -375,6 +351,8 @@
 
   <!-- App Core JS Modules -->
   <script src="css/themes.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/countries.js"></script>
   <script src="js/api.js"></script>
   <script src="js/datasources.js"></script>
   <script src="js/map.js"></script>

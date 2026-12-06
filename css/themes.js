@@ -1,26 +1,26 @@
 /**
- * ⚠️ MANIFEST DE ESTILOS VISUALES
+ * ⚠️ VISUAL STYLE MANIFEST
  * =====================================================
- * Cada archivo .css dentro de esta carpeta "css/" es un estilo
- * completo de la interfaz (debe definir TODAS las clases usadas
- * por la app; toma el más cercano como base y cópialo).
+ * Every .css file inside this "css/" folder is a complete
+ * interface style (it must define ALL the classes used by
+ * the app; take the closest one as a base and copy it).
  *
- * Para añadir un estilo nuevo, haz 2 cosas:
- *   1. Copia un CSS existente en esta carpeta (p.ej. "midi.css")
- *      y modifícalo a tu gusto.
- *   2. Añade una línea aquí abajo:
- *        { id: 'midi', name: 'Mi Estilo', file: 'midi.css' },
+ * To add a new style, do 2 things:
+ *   1. Copy an existing CSS into this folder (e.g. "midi.css")
+ *      and tweak it to your taste.
+ *   2. Add a line below:
+ *        { id: 'midi', name: 'My Style', file: 'midi.css' },
  *
- * El primero de la lista se usa por defecto si el visitante
- * todavía no ha elegido ninguno. La elección y el modo
- * claro/oscuro se guardan en el navegador (localStorage).
+ * The first entry in the list is used by default if the visitor
+ * has not chosen any style yet. The style choice and the
+ * dark/light mode are saved in the browser (localStorage).
  *
- * Nota: es un archivo estático, no hay forma fiable de listar
- * la carpeta solos: este manifest es la lista oficial.
+ * Note: this is a static file — there is no reliable way to list
+ * the folder contents on its own: this manifest is the official list.
  */
 
 window.AVAILABLE_THEMES = [
-  { id: 'default',   name: 'Clásico Oscuro', file: 'default.css' },
-  { id: 'editorial', name: 'Ruta de Papel',  file: 'editorial.css' }
-  // , { id: 'mitema', name: 'Mi Tema', file: 'mitema.css' }
+  { id: 'default',   name: 'Dark Classic',  file: 'default.css' },
+  { id: 'editorial', name: 'Paper Route',   file: 'editorial.css' }
+  // , { id: 'mitema', name: 'My Theme', file: 'mitema.css' }
 ];

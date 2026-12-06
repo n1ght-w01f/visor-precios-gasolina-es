@@ -2195,7 +2195,7 @@ button, input, select {
 }
 
 /* ============================================================
-   Paginación de la lista de tarjetas (páginas + lazy loading)
+   Card list pagination (pages + lazy loading)
    ============================================================ */
 .list-pagination-bar {
   display: flex;
@@ -2272,10 +2272,10 @@ button, input, select {
 }
 
 /* ============================================================
-   Ajustes extra móviles (pulido final)
+   Extra mobile adjustments (final polish)
    ============================================================ */
 @media (max-width: 900px) {
-  /* Menos aire lateral para ganar espacio útil */
+  /* Less side padding to gain usable space */
   .app-header,
   .fuels-nav-bar,
   .filter-dashboard-bar {
@@ -2283,7 +2283,7 @@ button, input, select {
     padding-right: 0.85rem;
   }
 
-  /* La fila de acciones del header puede necesitar dos líneas */
+  /* The header actions row may need two lines */
   .header-actions-area {
     flex-wrap: wrap;
     row-gap: 0.45rem;
@@ -2295,7 +2295,7 @@ button, input, select {
     white-space: nowrap;
   }
 
-  /* Controles de filtros a ancho completo, sin mínimos que desborden */
+  /* Full-width filter controls, no overflowing minimums */
   .filters-primary-row > * {
     width: 100%;
     min-width: 0;
@@ -2317,13 +2317,13 @@ button, input, select {
     min-width: 0;
   }
 
-  /* Botones de vista más compactos */
+  /* More compact view buttons */
   .view-tab-btn {
     padding: 0.4rem 0.55rem;
     font-size: 0.76rem;
   }
 
-  /* El banner de ahorro envuelve el texto en vez de apretarse */
+  /* The savings banner wraps its text instead of squeezing it */
   .savings-banner {
     flex-wrap: wrap;
     justify-content: center;
@@ -2333,7 +2333,7 @@ button, input, select {
 }
 
 @media (max-width: 600px) {
-  /* Header compacto */
+  /* Compact header */
   .brand-subtitle {
     display: none;
   }
@@ -2361,7 +2361,7 @@ button, input, select {
     min-width: 120px;
   }
 
-  /* Menú de combustibles más compacto */
+  /* More compact fuel menu */
   .fuel-pill-btn {
     padding: 0.35rem 0.65rem;
     font-size: 0.78rem;
@@ -2389,7 +2389,7 @@ button, input, select {
     max-height: 46vh;
   }
 
-  /* Tarjetas de gasolinera: que nada se recorte */
+  /* Station cards: nothing gets clipped */
   .card-address {
     max-width: 100%;
   }
@@ -2411,7 +2411,7 @@ button, input, select {
     min-width: 0;
   }
 
-  /* Barra de paginación de la lista, apilada */
+  /* Stacked list pagination bar */
   .list-pagination-bar {
     flex-direction: column;
     align-items: stretch;
@@ -2431,7 +2431,7 @@ button, input, select {
     flex: 1 1 100%;
   }
 
-  /* Estadísticas: números más compactos */
+  /* Statistics: more compact numbers */
   .stat-metric-card {
     padding: 0.6rem 0.4rem;
   }

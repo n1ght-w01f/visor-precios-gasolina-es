@@ -1,16 +1,16 @@
-# Carpeta css/
+# css/ folder
 
-- `default.css`  → estilo por defecto (Clásico Oscuro).
-- `editorial.css` → estilo "Ruta de Papel" (claro/oscuro verde-bosque).
-- `themes.js`    → **manifest de estilos**: cada archivo .css de esta carpeta es un estilo; añade una línea en `themes.js` para que aparezca en el selector (icons 🎨 del header).
+- `default.css`  → default style (Dark Classic).
+- `editorial.css` → "Paper Route" style (light/dark forest-green).
+- `themes.js`    → **style manifest**: every .css file in this folder is a style; add one line to `themes.js` to make it appear in the selector (🎨 icon in the header).
 
-## Cómo crear un estilo nuevo
+## How to create a new style
 
-1. Copia p.ej. `default.css` a `mitema.css` y modifícalo.
-2. En `themes.js`, añade:
+1. Copy e.g. `default.css` to `mystyle.css` and tweak it.
+2. In `themes.js`, add:
    ```js
-   { id: 'mitema', name: 'Mi Tema', file: 'mitema.css' },
+   { id: 'mystyle', name: 'My Style', file: 'mystyle.css' },
    ```
-3. ¡Listo! Aparecerá automáticamente en el desplegable 🎨 de la app.
+3. Done! It will automatically appear in the app's 🎨 dropdown.
 
-Los estilos deben definir el mismo set de clases (copia entero un CSS existente como base) y opcionalmente un tema claro/oscuro vía `[data-theme="light"]` / `[data-theme="dark"]`.
+Styles must define the same set of classes (copy a whole existing CSS as a base) and optionally a light/dark theme via `[data-theme="light"]` / `[data-theme="dark"]`.
